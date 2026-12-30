@@ -27,18 +27,12 @@ MarginNote 5 的原生 AI 学习搭档 —— 精读建卡、手写阅卷、理�
 - iPadOS MarginNote 5 插件（`.mnaddon`）
 - React + 单文件 bundle
 - MarginNote AddonWebPanel（`mn.api` / `mn.on` / `mn.call`）与 UIWebView 双模桥
-- 离线授权：Ed25519 签名激活码 `MNAG1-...`
 
 ## 源码导览
 
-- `$8()` — 激活码校验（`src/app.js` 52415 行）
-- `Rs()` — 读激活状态（52500 行）
-- `Td()` — 激活并写回（52539 行）
-- `ss()` — 能力门控（52558 行）
-- `Cr0()` — AI 对话主循环（53108 行）
-- `I20()` — React 主 App（97408 行）
+- `Cr0()` — AI 对话主循环（`src/app.js` 52879 行）
+- `I20()` — React 主 App（97057 行）
 - `nJ()` — React DOM（822 行）
 - `agLoadPanelHtml` / `agSaveHotBundle` — 面板加载与 hot bundle（`src/native-bridge.js` 905 / 942 行）
-- `agReadNativeLicenseKey` / `agSaveNativeLicenseKey` — 本机授权读写（674 / 735 行）
 
 完整函数清单见 `docs/functions.tsv`。
