@@ -20,6 +20,7 @@ MarginNote 5 的原生 AI 学习搭档 —— 精读建卡、手写阅卷、理�
 | `src/app.js` | 面板 UI 与 AI 运行时（React 单文件 bundle，约 104,200 行） |
 | `src/native-bridge.js` | MarginNote 原生桥，265 个 `ag*` 函数（12,575 行） |
 | `docs/feature-map.md` | 技能 / 工具 / 关键函数位置索引 |
+| `docs/related-projects.md` | 相关开源项目与可借鉴点 |
 
 ## 技术栈
 
