@@ -1,7 +1,7 @@
 // ===== MN Agent Lab 官方混合架构独立插件（AddonWebPanel + main.js，免 Max，v0.14.0）=====
 // 支持官方 AddonWebPanel（mn.api / mn.on('practice') / mn.call）与经典 UIWebView 双模兜底
 
-var MN_AGENT_PANEL_HTML = ""; // [内嵌面板 HTML 约 3.46MB 已抽出，见 index.deob.html / app.deob.js];
+var MN_AGENT_PANEL_HTML = ""; // [内嵌面板 HTML 约 3.46MB 已抽出，见 src/app.js];
 var AG_NATIVE_VERSION = "0.14.1";
 var AG_HOT_PREFIX = "MNAgentLab-hot";
 var AG_EDITION = "release";
@@ -5494,7 +5494,7 @@ function agDeleteCards(req) {
   };
 }
 
-// Rewind 回滚：撤回对话的同时逆向回退本轮对 MN5 卡片产生的变更
+// Rewind 回滚：撤回对话的同时反向回退本轮对 MN5 卡片产生的变更
 function agRewindMutations(req) {
   var ops = Array.isArray(req && req.ops) ? req.ops : [];
   if (ops.length === 0) return { ok: true, reverted: 0, notes: [] };
