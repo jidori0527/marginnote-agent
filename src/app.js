@@ -52326,7 +52326,7 @@ function ar0() {
   }(a7)), a7["exports"];
 }
 var or0 = ar0();
-const L4 = ZM(or0), zH = "n5kX7ktsuJWH72Zn0aQUF0u3SVd5YwSI_2SSXGPfPxI";
+const L4 = ZM(or0), zH = "aZ9Vax6hCuKXKV446fiZwFTQKLOQChKiHk3KwYgn2x8";
 const __PRO_STATE = { edition: "release", tier: "pro", kind: "pro", active: !0, expired: !1, expiresAt: null, daysLeft: null, owner: "", keyId: "", clockRolledBack: !1, deviceId: "local" };
 function Rs() { return __PRO_STATE; }
 function Td(t) { return { ok: !0, state: __PRO_STATE }; }
@@ -52335,7 +52335,7 @@ function Qf(t, x) { return !1; }
 function sr0(t) { return function () {}; }
 function Hd() { return !1; }
 function AH() { return "MNAgent"; }
-function F8() { return "https://mnagent.pages.dev/version.json".trim(); }
+function F8() { return "https://dl.1122275.xyz/mnagent/version.json".trim(); }
 const yr0 = new Set(["additionalProperties", "minItems", "maxItems", "uniqueItems", "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "pattern", "format", "propertyNames", "default", "examples", "title", "$id", "$comment"]);
 function Za(t) {
   return !!t && typeof t === "object" && !Array.isArray(t);
