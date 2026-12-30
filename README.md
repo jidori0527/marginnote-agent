@@ -30,8 +30,8 @@ MarginNote 5 的原生 AI 学习搭档 —— 精读建卡、手写阅卷、理�
 
 ## 源码导览
 
-- `Cr0()` — AI 对话主循环（`src/app.js` 52879 行）
-- `I20()` — React 主 App（97057 行）
+- `Cr0()` — AI 对话主循环（`src/app.js` 52882 行）
+- `I20()` — React 主 App（97060 行）
 - `nJ()` — React DOM（822 行）
 - `agLoadPanelHtml` / `agSaveHotBundle` — 面板加载与 hot bundle（`src/native-bridge.js` 905 / 942 行）
 

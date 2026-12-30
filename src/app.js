@@ -52333,6 +52333,9 @@ function Td(t) { return { ok: !0, state: __PRO_STATE }; }
 function ss(t, x) { return !0; }
 function Qf(t, x) { return !1; }
 function sr0(t) { return function () {}; }
+function Hd() { return !1; }
+function AH() { return "MNAgent"; }
+function F8() { return "https://mnagent.pages.dev/version.json".trim(); }
 const yr0 = new Set(["additionalProperties", "minItems", "maxItems", "uniqueItems", "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "pattern", "format", "propertyNames", "default", "examples", "title", "$id", "$comment"]);
 function Za(t) {
   return !!t && typeof t === "object" && !Array.isArray(t);
