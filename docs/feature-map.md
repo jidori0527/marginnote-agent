@@ -10,15 +10,15 @@
 | 导出 PDF | 练习与错题二刷卷、核心要点背诵手册、词汇与术语默写本、手帐与风格 PDF 定制 |
 | 自定义 | 创建 Skill |
 
-技能定义在 `src/app.js` 50957–51190 行（`ko` 数组），每项含 `id / name / trigger / category / icon / description / prompt / preferredTools / anchorConfig`。
+技能定义在 `src/app.js` 69517–69761 行（`wc` 数组），每项含 `id / name / trigger / category / icon / description / prompt / preferredTools / anchorConfig`。
 
-## 39 个 AI 工具（`src/app.js` 53799–56521 行工具注册表）
+## 40 个 AI 工具（`src/app.js` 内 `JB()` 主循环周边的工具定义与执行器）
 
 - **读**：`get_context`、`read_page`、`read_selection`、`read_handwriting`、`get_note`、`batch_get_notes`、`get_document_toc`、`search_document`、`query_notes_local`、`search_notes`、`list_notebooks`
 - **写**：`get_mindmap_outline`、`get_mindmap_snapshot`、`focus_note`、`append_comment`、`create_card`、`batch_create_cards`、`batch_edit_notes`、`reorganize_mindmap`、`delete_cards`
 - **复习**：`get_review_cards`、`create_review_cards`、`record_review_result`、`list_review_decks`、`present_quiz_cards`
 - **阅卷**：`open_answer_sheet`、`render_note_image`、`grade_exam_pages`、`submit_practice_verdict`
-- **生成**：`render_visual_diagram`（SVG + 交互滑块画布）、`export_study_pdf`、`export_notebook_template_pdf`
+- **生成**：`render_visual_diagram`（SVG + 交互滑块画布）、`render_builtin_component`（模板与小工具 / 内置互动组件）、`export_study_pdf`、`export_notebook_template_pdf`
 - **元 / 流程**：`manage_task_plan`、`ask_user_choice`、`lookup_app_guide`、`unlock_tool_group`、`save_skill`、`save_soul`、`save_memory`
 
 ## 其他系统能力
@@ -35,8 +35,8 @@
 
 | 行号 | 内容 |
 |---|---|
-| 822–9872 | `nJ()` React DOM |
-| 52882–57343 | `Cr0(t)` AI 对话主循环（4,461 行） |
-| 97060–103706 | `I20()` React 主 App（6,646 行） |
+| 823–9870 | `dR()` React DOM |
+| 71521–76583 | `JB(t)` AI 对话主循环（5,063 行） |
+| 114336–122618 | `m60()` React 主 App（8,283 行） |
 
 完整清单见 `functions.tsv`。

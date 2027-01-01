@@ -1,8 +1,8 @@
-// ===== MN Agent Lab 官方混合架构独立插件（AddonWebPanel + main.js，免 Max，v0.14.0）=====
+// ===== MN Agent Lab 官方混合架构独立插件（AddonWebPanel + main.js，免 Max，v0.15.0）=====
 // 支持官方 AddonWebPanel（mn.api / mn.on('practice') / mn.call）与经典 UIWebView 双模兜底
 
 var MN_AGENT_PANEL_HTML = ""; // [内嵌面板 HTML 约 3.46MB 已抽出，见 src/app.js];
-var AG_NATIVE_VERSION = "0.14.1";
+var AG_NATIVE_VERSION = "0.15.0";
 var AG_HOT_PREFIX = "MNAgentLab-hot";
 var AG_EDITION = "release";
 var AG_LICENSE_UD_KEY = "MNAgent_LicenseKey_v1";
@@ -68,6 +68,8 @@ var AG = {
   minimized: false,
   logoImage: null,
   floatOrbEnabled: true,
+  persistentOrbEnabled: true,
+  followOrbEnabled: true,
   floatOrbInitialized: false,
   floatObserversBound: false,
   floatOrbView: null,
@@ -5494,7 +5496,7 @@ function agDeleteCards(req) {
   };
 }
 
-// Rewind 回滚：撤回对话的同时反向回退本轮对 MN5 卡片产生的变更
+// Rewind 回滚：撤回对话的同时逆向回退本轮对 MN5 卡片产生的变更
 function agRewindMutations(req) {
   var ops = Array.isArray(req && req.ops) ? req.ops : [];
   if (ops.length === 0) return { ok: true, reverted: 0, notes: [] };
@@ -7752,6 +7754,91 @@ function agLoadBackupFile(params) {
   };
 }
 
+var AG_ARTIFACTS_STORE_FILENAME = "MNAgent-artifacts.json";
+
+function agSaveArtifactsStore(params) {
+  var rawContent = params ? (params.text != null ? params.text : params.content) : "";
+  var text = "";
+  if (rawContent && typeof rawContent === "object") {
+    try {
+      text = JSON.stringify(rawContent);
+    } catch (eObj) {
+      text = "";
+    }
+  } else {
+    text = agStr(rawContent);
+  }
+  if (!text) {
+    return { ok: false, filename: AG_ARTIFACTS_STORE_FILENAME, error: "产物库内容为空" };
+  }
+  // 严格仅写入持久目录（documentPath / dbPath），绝不写入 AG.mainPath 防止触发 AddonWebPanel 重载闪烁
+  var dirs = agResolvePersistentBackupDirs();
+  if (dirs.length === 0) {
+    return { ok: false, filename: AG_ARTIFACTS_STORE_FILENAME, error: "未获取到可写的 MarginNote 持久化本地目录" };
+  }
+  var writeErrs = [];
+  for (var di = 0; di < dirs.length; di++) {
+    var targetDir = dirs[di];
+    var fPath = targetDir.path + "/" + AG_ARTIFACTS_STORE_FILENAME;
+    try {
+      if (agWriteTextFile(fPath, text)) {
+        return {
+          ok: true,
+          filename: AG_ARTIFACTS_STORE_FILENAME,
+          path: fPath,
+          dirLabel: targetDir.label,
+          bytes: text.length
+        };
+      }
+      writeErrs.push(targetDir.label + ":writeReturnedFalse");
+    } catch (eW) {
+      writeErrs.push(targetDir.label + ":" + String(eW));
+    }
+  }
+  return {
+    ok: false,
+    filename: AG_ARTIFACTS_STORE_FILENAME,
+    error: "写入本地产物库失败（" + (writeErrs.join("; ") || "unknown") + "）"
+  };
+}
+
+function agLoadArtifactsStore() {
+  var dirs = agResolvePersistentBackupDirs();
+  if (dirs.length === 0) {
+    return { ok: false, filename: AG_ARTIFACTS_STORE_FILENAME, error: "未获取到 MarginNote 持久化本地目录" };
+  }
+  var best = null;
+  var bestUpdatedAt = -1;
+  for (var di = 0; di < dirs.length; di++) {
+    var targetDir = dirs[di];
+    var fPath = targetDir.path + "/" + AG_ARTIFACTS_STORE_FILENAME;
+    try {
+      var raw = agReadTextFile(fPath);
+      if (!raw || !raw.trim()) continue;
+      var updatedAt = 0;
+      try {
+        var parsed = JSON.parse(raw);
+        updatedAt = Number(parsed && parsed.updatedAt) || 0;
+      } catch (eP) {
+        updatedAt = 0;
+      }
+      if (!best || updatedAt >= bestUpdatedAt) {
+        bestUpdatedAt = updatedAt;
+        best = {
+          ok: true,
+          filename: AG_ARTIFACTS_STORE_FILENAME,
+          path: fPath,
+          dirLabel: targetDir.label,
+          text: raw,
+          bytes: raw.length
+        };
+      }
+    } catch (eRd) {}
+  }
+  if (best) return best;
+  return { ok: false, filename: AG_ARTIFACTS_STORE_FILENAME, error: "未找到本地产物库文件" };
+}
+
 function agHandleRequest(addon, msg) {
   var id = msg.id;
   var action = msg.action;
@@ -8099,6 +8186,14 @@ function agHandleRequest(addon, msg) {
       agResolve(id, agLoadBackupFile(params));
       return;
     }
+    if (action === "save_artifacts_store") {
+      agResolve(id, agSaveArtifactsStore(params));
+      return;
+    }
+    if (action === "load_artifacts_store") {
+      agResolve(id, agLoadArtifactsStore());
+      return;
+    }
     if (action === "hot_bundle_ready") {
       AG.hotBundleReady = true;
       agCancelHotWatchdog();
@@ -8130,7 +8225,15 @@ function agHandleRequest(addon, msg) {
       return;
     }
     if (action === "set_float_orb_enabled") {
-      agResolve(id, agSetFloatOrbEnabled(addon, params && params.enabled));
+      if (params && (typeof params.persistentOrbEnabled === "boolean" || typeof params.followOrbEnabled === "boolean")) {
+        agResolve(id, agSetFloatOrbConfig(addon, params));
+      } else {
+        agResolve(id, agSetFloatOrbEnabled(addon, params && params.enabled));
+      }
+      return;
+    }
+    if (action === "set_float_orb_config") {
+      agResolve(id, agSetFloatOrbConfig(addon, params || {}));
       return;
     }
     if (action === "set_float_orb_status") {
@@ -8142,7 +8245,7 @@ function agHandleRequest(addon, msg) {
       return;
     }
     if (action === "get_float_orb_config") {
-      agResolve(id, { ok: true, enabled: agIsFloatOrbEnabled(), items: agGetRadialWheelItems() });
+      agResolve(id, agGetFloatOrbConfig());
       return;
     }
     if (action === "open_external_url") {
@@ -8506,6 +8609,12 @@ function agHandleHybridMessage(addon, name, payload) {
     if (action === "load_backup_file") {
       return agLoadBackupFile(params);
     }
+    if (action === "save_artifacts_store") {
+      return agSaveArtifactsStore(params);
+    }
+    if (action === "load_artifacts_store") {
+      return agLoadArtifactsStore();
+    }
     if (action === "hot_bundle_ready") {
       return { ok: true };
     }
@@ -8530,7 +8639,13 @@ function agHandleHybridMessage(addon, name, payload) {
       return agSyncRadialWheelConfig(addon, payload && payload.items);
     }
     if (action === "set_float_orb_enabled") {
+      if (payload && (typeof payload.persistentOrbEnabled === "boolean" || typeof payload.followOrbEnabled === "boolean")) {
+        return agSetFloatOrbConfig(addon, payload);
+      }
       return agSetFloatOrbEnabled(addon, payload && payload.enabled);
+    }
+    if (action === "set_float_orb_config") {
+      return agSetFloatOrbConfig(addon, payload || {});
     }
     if (action === "set_float_orb_status") {
       return agSetFloatOrbStatus(addon, payload && payload.status);
@@ -8539,7 +8654,7 @@ function agHandleHybridMessage(addon, name, payload) {
       return agMinimizeToFloatOrb(addon);
     }
     if (action === "get_float_orb_config") {
-      return { ok: true, enabled: agIsFloatOrbEnabled(), items: agGetRadialWheelItems() };
+      return agGetFloatOrbConfig();
     }
     if (action === "open_external_url") {
       return agOpenExternalUrl(payload && payload.url);
@@ -9751,7 +9866,7 @@ function agShowPanel(addon, opts) {
           AG.hybridVisible = false;
           agEmitPanelVisible(false);
           try {
-            if (agIsFloatOrbEnabled()) agShowFloatOrb(AG.addon || addon);
+            if (agIsPersistentOrbEnabled()) agShowFloatOrb(AG.addon || addon);
           } catch (eOrbClose) {}
           try {
             var s = agGetStudy(AG.addon || addon);
@@ -10070,7 +10185,7 @@ function agHidePanel(addon) {
     }
   } catch (e) {}
   try {
-    if (agIsFloatOrbEnabled()) {
+    if (agIsPersistentOrbEnabled()) {
       agShowFloatOrb(addon || AG.addon);
     }
   } catch (eOrbHide) {}
@@ -10079,6 +10194,8 @@ function agHidePanel(addon) {
 // ---------- 原生贴边悬浮球 + 选卡/选区跟随 + 方案 A 单行胶囊 + 圆弧快捷轮盘 ----------
 
 var AG_PREF_FLOAT_ENABLED = "mnagent_float_orb_enabled_v1";
+var AG_PREF_PERSISTENT_ORB_ENABLED = "mnagent_persistent_orb_enabled_v1";
+var AG_PREF_FOLLOW_ORB_ENABLED = "mnagent_follow_orb_enabled_v1";
 var AG_PREF_WHEEL_ITEMS = "mnagent_radial_wheel_items_v1";
 var AG_PREF_ORB_POS = "mnagent_float_orb_pos_v1";
 
@@ -10182,16 +10299,39 @@ function agSaveHybridSize(width, height) {
   }
 }
 
+function agParseBoolPref(val, fallback) {
+  if (val === undefined || val === null) return fallback;
+  var s = agStr(val).toLowerCase();
+  if (s === "0" || s === "false") return false;
+  if (s === "1" || s === "true") return true;
+  return fallback;
+}
+
 function agLoadFloatOrbPrefs() {
   if (AG.floatOrbInitialized) return;
   AG.floatOrbInitialized = true;
   var ud = agGetUserDefaults();
   if (!ud) return;
   try {
-    var enVal = ud.objectForKey(AG_PREF_FLOAT_ENABLED);
-    if (enVal !== undefined && enVal !== null) {
-      var sEn = agStr(enVal).toLowerCase();
-      AG.floatOrbEnabled = !(sEn === "0" || sEn === "false");
+    var legacyValRaw = ud.objectForKey(AG_PREF_FLOAT_ENABLED);
+    var hasLegacy = legacyValRaw !== undefined && legacyValRaw !== null;
+    var legacyEnabled = hasLegacy ? agParseBoolPref(legacyValRaw, true) : true;
+
+    var persValRaw = ud.objectForKey(AG_PREF_PERSISTENT_ORB_ENABLED);
+    var followValRaw = ud.objectForKey(AG_PREF_FOLLOW_ORB_ENABLED);
+    var hasPers = persValRaw !== undefined && persValRaw !== null;
+    var hasFollow = followValRaw !== undefined && followValRaw !== null;
+
+    AG.persistentOrbEnabled = hasPers ? agParseBoolPref(persValRaw, true) : legacyEnabled;
+    AG.followOrbEnabled = hasFollow ? agParseBoolPref(followValRaw, true) : legacyEnabled;
+    AG.floatOrbEnabled = AG.persistentOrbEnabled || AG.followOrbEnabled;
+
+    if (hasLegacy && (!hasPers || !hasFollow)) {
+      try {
+        if (!hasPers) ud.setObjectForKey(AG.persistentOrbEnabled ? "1" : "0", AG_PREF_PERSISTENT_ORB_ENABLED);
+        if (!hasFollow) ud.setObjectForKey(AG.followOrbEnabled ? "1" : "0", AG_PREF_FOLLOW_ORB_ENABLED);
+        if (typeof ud.synchronize === "function") ud.synchronize();
+      } catch (eMig) {}
     }
   } catch (eEn) {}
   try {
@@ -10217,9 +10357,30 @@ function agLoadFloatOrbPrefs() {
   } catch (ePos) {}
 }
 
-function agIsFloatOrbEnabled() {
+function agIsPersistentOrbEnabled() {
   agLoadFloatOrbPrefs();
-  return AG.floatOrbEnabled !== false;
+  return AG.persistentOrbEnabled !== false;
+}
+
+function agIsFollowOrbEnabled() {
+  agLoadFloatOrbPrefs();
+  return AG.followOrbEnabled !== false;
+}
+
+function agIsFloatOrbEnabled() {
+  return agIsPersistentOrbEnabled() || agIsFollowOrbEnabled();
+}
+
+function agGetFloatOrbConfig() {
+  var persistent = agIsPersistentOrbEnabled();
+  var follow = agIsFollowOrbEnabled();
+  return {
+    ok: true,
+    enabled: persistent || follow,
+    persistentOrbEnabled: persistent,
+    followOrbEnabled: follow,
+    items: agGetRadialWheelItems()
+  };
 }
 
 var AG_WHEEL_OPEN_CHAT_ITEM = {
@@ -10294,26 +10455,58 @@ function agSyncRadialWheelConfig(addon, items) {
   return { ok: true, count: AG.wheelItemsCache.length };
 }
 
-function agSetFloatOrbEnabled(addon, enabled) {
+function agSetFloatOrbConfig(addon, cfg) {
   agLoadFloatOrbPrefs();
-  var next = Boolean(enabled);
-  AG.floatOrbEnabled = next;
+  var nextPersistent = agIsPersistentOrbEnabled();
+  var nextFollow = agIsFollowOrbEnabled();
+  if (typeof cfg === "boolean") {
+    nextPersistent = cfg;
+    nextFollow = cfg;
+  } else if (cfg && typeof cfg === "object") {
+    var hasPersistent = typeof cfg.persistentOrbEnabled === "boolean";
+    var hasFollow = typeof cfg.followOrbEnabled === "boolean";
+    var hasLegacy = typeof cfg.enabled === "boolean";
+    if (hasPersistent) nextPersistent = cfg.persistentOrbEnabled;
+    else if (hasLegacy) nextPersistent = cfg.enabled;
+    if (hasFollow) nextFollow = cfg.followOrbEnabled;
+    else if (hasLegacy) nextFollow = cfg.enabled;
+  }
+  AG.persistentOrbEnabled = nextPersistent;
+  AG.followOrbEnabled = nextFollow;
+  AG.floatOrbEnabled = nextPersistent || nextFollow;
   try {
     var ud = agGetUserDefaults();
     if (ud) {
-      ud.setObjectForKey(next ? "1" : "0", AG_PREF_FLOAT_ENABLED);
+      ud.setObjectForKey(nextPersistent ? "1" : "0", AG_PREF_PERSISTENT_ORB_ENABLED);
+      ud.setObjectForKey(nextFollow ? "1" : "0", AG_PREF_FOLLOW_ORB_ENABLED);
+      ud.setObjectForKey(AG.floatOrbEnabled ? "1" : "0", AG_PREF_FLOAT_ENABLED);
       if (typeof ud.synchronize === "function") ud.synchronize();
     }
   } catch (eSaveEn) {}
-  if (!next) {
-    agHideFollowButton();
-    agDismissCapsule();
-    agDismissRadialWheel();
+  if (!nextPersistent) {
+    if (AG.wheelVisible && AG.wheelHidFloatOrb) agDismissRadialWheel();
     agHideFloatOrb();
   } else {
     try { agShowFloatOrb(addon || AG.addon); } catch (eOrbOn) {}
   }
-  return { ok: true, enabled: next };
+  if (!nextFollow) {
+    if (AG.wheelVisible && AG.wheelHidFollowBtn) agDismissRadialWheel();
+    agHideFollowButton();
+  }
+  if (!nextPersistent && !nextFollow) {
+    agDismissCapsule();
+    agDismissRadialWheel();
+  }
+  return {
+    ok: true,
+    enabled: AG.floatOrbEnabled,
+    persistentOrbEnabled: nextPersistent,
+    followOrbEnabled: nextFollow
+  };
+}
+
+function agSetFloatOrbEnabled(addon, enabled) {
+  return agSetFloatOrbConfig(addon, { enabled: Boolean(enabled) });
 }
 
 function agSaveFloatOrbPos() {
@@ -10906,7 +11099,7 @@ function agComputeFollowButtonFrame(study, kind, anchorRect, size) {
 }
 
 function agShowFollowButton(addon, kind, rect, ctxData) {
-  if (!agIsFloatOrbEnabled()) return;
+  if (!agIsFollowOrbEnabled()) return;
   var study = agGetStudy(addon);
   if (!study || !study.view || !study.view.bounds) return;
   if (AG.wheelVisible) return;
@@ -11006,10 +11199,10 @@ function agDismissRadialWheel() {
   try { if (AG.wheelContainer) AG.wheelContainer.removeFromSuperview(); } catch (e1) {}
   try { if (AG.wheelBackdrop) AG.wheelBackdrop.removeFromSuperview(); } catch (e2) {}
   try {
-    if (AG.wheelHidFloatOrb && AG.floatOrbView) AG.floatOrbView.hidden = false;
+    if (AG.wheelHidFloatOrb && AG.floatOrbView && agIsPersistentOrbEnabled()) AG.floatOrbView.hidden = false;
   } catch (e3) {}
   try {
-    if (AG.wheelHidFollowBtn && AG.followBtnView) {
+    if (AG.wheelHidFollowBtn && AG.followBtnView && agIsFollowOrbEnabled()) {
       AG.followBtnView.hidden = false;
       AG.followBtnView.layer.opacity = 1;
     }
@@ -11822,7 +12015,7 @@ function agSetFloatOrbStatus(addon, status) {
   }
   var prev = AG.floatOrbStatus || "idle";
   AG.floatOrbStatus = next;
-  if (agIsFloatOrbEnabled() && !AG.floatOrbView) {
+  if (agIsPersistentOrbEnabled() && !AG.floatOrbView) {
     try { agShowFloatOrb(addon || AG.addon); } catch (eShowS) {}
   }
   agRefreshFloatOrbVisual(addon || AG.addon);
@@ -11837,7 +12030,7 @@ function agSyncFloatOrbForPanelVisibility(addon, visible) {
   if (visible && (AG.floatOrbStatus === "done" || AG.floatOrbStatus === "approval" || AG.floatOrbStatus === "error")) {
     AG.floatOrbStatus = "idle";
   }
-  if (!agIsFloatOrbEnabled()) return;
+  if (!agIsPersistentOrbEnabled()) return;
   var study = agGetStudy(actAddon);
   if (!study || !study.view) return;
   if (!AG.floatOrbView || AG.floatOrbStudyView !== study.view || !AG.floatOrbView.superview) {
@@ -11849,7 +12042,7 @@ function agSyncFloatOrbForPanelVisibility(addon, visible) {
 }
 
 function agShowFloatOrb(addon) {
-  if (!agIsFloatOrbEnabled()) return;
+  if (!agIsPersistentOrbEnabled()) return;
   var study = agGetStudy(addon);
   if (!study || !study.view || !study.view.bounds) return;
 
@@ -11963,7 +12156,7 @@ function agShowFloatOrb(addon) {
 
 function agMinimizeToFloatOrb(addon) {
   agHidePanel(addon);
-  if (agIsFloatOrbEnabled() && !AG.floatOrbView) {
+  if (agIsPersistentOrbEnabled() && !AG.floatOrbView) {
     agShowFloatOrb(addon);
   }
   return { ok: true };
@@ -12057,9 +12250,9 @@ JSB.newAddon = function (mainPath) {
       agLoadFloatOrbPrefs();
       agRegisterFloatObservers(self);
       agMaybePushContext(self);
-      if (agIsFloatOrbEnabled()) {
+      if (agIsPersistentOrbEnabled()) {
         agScheduleDeferredAction(0.15, function () {
-          if (agIsFloatOrbEnabled()) agShowFloatOrb(self);
+          if (agIsPersistentOrbEnabled()) agShowFloatOrb(self);
         });
       }
       try {
@@ -12088,7 +12281,7 @@ JSB.newAddon = function (mainPath) {
     onPopupMenuOnNote: function (notification) {
       AG.addon = self;
       AG.selRetrySeq = (AG.selRetrySeq || 0) + 1;
-      if (!agIsFloatOrbEnabled()) return;
+      if (!agIsFollowOrbEnabled()) return;
       try {
         var study = agGetStudy(self);
         if (!study || !study.view) return;
@@ -12120,7 +12313,7 @@ JSB.newAddon = function (mainPath) {
 
     onPopupMenuOnSelection: function (notification) {
       AG.addon = self;
-      if (!agIsFloatOrbEnabled()) return;
+      if (!agIsFollowOrbEnabled()) return;
       try {
         var study = agGetStudy(self);
         if (!study || !study.view) return;
@@ -12132,7 +12325,7 @@ JSB.newAddon = function (mainPath) {
               NSTimer.scheduledTimerWithTimeInterval(0.08, false, function () {
                 try {
                   if (retrySeq !== AG.selRetrySeq) return;
-                  if (!agIsFloatOrbEnabled()) return;
+                  if (!agIsFollowOrbEnabled()) return;
                   var study2 = agGetStudy(self);
                   if (!study2 || !study2.view) return;
                   var sel2 = agCaptureSelectionPayload(self, notification);

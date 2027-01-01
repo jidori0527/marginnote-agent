@@ -5,7 +5,7 @@ MarginNote 5 的原生 AI 学习搭档 —— 精读建卡、手写阅卷、理�
 ## 功能
 
 - **17 个内置技能**：精读当前页、对照翻译、公式推导、全页划重点、HTML 精美卡片、绘制动态图、AI 识图转写、解释 + 制卡、出选择题、错题复盘、整理脑图、手写 / 整卷阅卷、练习与错题二刷卷、核心要点背诵手册、词汇与术语默写本、手帐与风格 PDF 定制、创建 Skill
-- **39 个 AI 工具**：读页 / 读选区 / 读手写 / 脑图快照 / 卡片读写 / 批量建卡改卡 / 脑图重组 / 复习卡组 / 互动选择题 / 原生作答纸 / 整卷阅卷 / 动态图 / A4 PDF 导出 / 记忆与 Skill 保存等
+- **40 个 AI 工具**：读页 / 读选区 / 读手写 / 脑图快照 / 卡片读写 / 批量建卡改卡 / 脑图重组 / 复习卡组 / 互动选择题 / 原生作答纸 / 整卷阅卷 / 动态图 / A4 PDF 导出 / 记忆与 Skill 保存等
 - **Agent 流程**：渐进式工具解锁、plan 计划模式、思考档位、`/clear` `/compact` `/plan` `/thinking`
 - **记忆**：global 与 study_set 双层隔离档案；Soul 人设；自定义 Skill（JSON 导入导出）
 - **识图**：三档页面识图（看图优先 / 总是传图 / 仅文字 + OCR）+ 独立视觉模型
@@ -17,8 +17,8 @@ MarginNote 5 的原生 AI 学习搭档 —— 精读建卡、手写阅卷、理�
 
 | 文件 | 说明 |
 |---|---|
-| `src/app.js` | 面板 UI 与 AI 运行时（React 单文件 bundle，约 104,200 行） |
-| `src/native-bridge.js` | MarginNote 原生桥，265 个 `ag*` 函数（12,575 行） |
+| `src/app.js` | 面板 UI 与 AI 运行时（React 单文件 bundle，约 122,800 行） |
+| `src/native-bridge.js` | MarginNote 原生桥，272 个 `ag*` 函数（12,768 行） |
 | `docs/feature-map.md` | 技能 / 工具 / 关键函数位置索引 |
 | `docs/related-projects.md` | 相关开源项目与可借鉴点 |
 
@@ -30,9 +30,9 @@ MarginNote 5 的原生 AI 学习搭档 —— 精读建卡、手写阅卷、理�
 
 ## 源码导览
 
-- `Cr0()` — AI 对话主循环（`src/app.js` 52882 行）
-- `I20()` — React 主 App（97060 行）
-- `nJ()` — React DOM（822 行）
-- `agLoadPanelHtml` / `agSaveHotBundle` — 面板加载与 hot bundle（`src/native-bridge.js` 905 / 942 行）
+- `JB()` — AI 对话主循环（`src/app.js` 71521 行）
+- `m60()` — React 主 App（114336 行）
+- `dR()` — React DOM（823 行）
+- `agLoadPanelHtml` / `agSaveHotBundle` — 面板加载与 hot bundle（`src/native-bridge.js` 907 / 944 行）
 
 完整函数清单见 `docs/functions.tsv`。
